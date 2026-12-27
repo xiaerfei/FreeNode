@@ -1,0 +1,60 @@
+name: FreeNode
+options:
+  bundleIdPrefix: com.xiaerfei
+  developmentLanguage: zh-Hans
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+targets:
+  FreeNode:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaerfei.FreeNode
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: FreeNode
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [zh-Hans]
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSPrincipalClass: NSApplication
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: FreeNode 画板
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.xiaerfei.freenode.board]
+            NSDocumentClass: $(PRODUCT_MODULE_NAME).BoardDocument
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.xiaerfei.freenode.board
+            UTTypeDescription: FreeNode 画板
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [freenode]
+  FreeNodeTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: FreeNode
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  FreeNode:
+    build:
+      targets:
+        FreeNode: all
+        FreeNodeTests: [test]
+    test:
+      targets: [FreeNodeTests]
