@@ -1,11 +1,12 @@
 import AppKit
 
 enum Kind: String, Codable {
-    case pen, marker, rectangle, ellipse, diamond, arrow, line, text
+    case pen, marker, rectangle, ellipse, diamond, arrow, line, text, image
 
     var isInk: Bool { self == .pen || self == .marker }
     var isShape: Bool { self == .rectangle || self == .ellipse || self == .diamond }
     var isLine: Bool { self == .arrow || self == .line }
+    var holdsText: Bool { !isInk && self != .image }
 }
 
 enum Ink: String, Codable, CaseIterable {
@@ -87,6 +88,7 @@ struct Element: Codable, Equatable, Identifiable {
     var filled = false
     var text = ""
     var textScale: CGFloat = 1
+    var image: ImageAsset?
 
     /// 由画布坐标的采样点生成笔迹元素。
     static func ink(_ kind: Kind, samples: [StrokePoint], color: Ink, size: SizeStep, id: UUID = UUID()) -> Element {

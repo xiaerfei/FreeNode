@@ -19,10 +19,12 @@ enum Exporter {
         Renderer().draw(scene, in: ctx)
     }
 
-    /// 白底 2 倍图；画板特别大时降低倍率，长边不超过 8000 像素。空画板返回 nil。
+    /// 白底 2 倍图；含有缩小显示的截图时提高倍率（最多 4 倍），避免截图文字变糊。
+    /// 画板特别大时降低倍率，长边不超过 8000 像素。空画板返回 nil。
     static func png(_ scene: BoardScene, ids: Set<UUID>? = nil) -> Data? {
         guard let (scene, rect) = prepare(scene, ids) else { return nil }
-        let scale = min(2, 8000 / max(rect.width, rect.height))
+        let detail = scene.elements.compactMap { e in e.image.map { $0.pixelSize.width / max(e.frame.width, 1) } }.max() ?? 2
+        let scale = min(max(2, min(4, detail)), 8000 / max(rect.width, rect.height))
         let w = max(1, Int(rect.width * scale)), h = max(1, Int(rect.height * scale))
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -30,7 +32,7 @@ enum Exporter {
         render(scene, rect, scale: scale, in: ctx)
         guard let image = ctx.makeImage() else { return nil }
         let rep = NSBitmapImageRep(cgImage: image)
-        rep.size = NSSize(width: CGFloat(w) / 2, height: CGFloat(h) / 2)
+        rep.size = rect.size
         return rep.representation(using: .png, properties: [:])
     }
 

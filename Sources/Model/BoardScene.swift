@@ -126,6 +126,8 @@ struct BoardScene: Equatable {
             return !e.text.isEmpty && TextLayout.labelRect(e, center: a.lerp(b, 0.5)).contains(p)
         case .text:
             return e.frame.expanded(t).contains(p)
+        case .image:
+            return e.frame.contains(p)
         default:
             if contains(e, p, gap: t), !contains(e, p, gap: -t) { return true }
             guard !e.text.isEmpty else { return false }
@@ -137,9 +139,26 @@ struct BoardScene: Equatable {
 
     func hit(_ p: CGPoint, tolerance: CGFloat) -> UUID? {
         let map = lookup()
-        if let e = elements.last(where: { Self.touches($0, p, tolerance: tolerance, map) }) { return e.id }
-        return elements.filter { $0.kind.isShape && Self.contains($0, p) }
+        // 截图会挡住下面的内容，只在它和它上面的元素里找。
+        let cover = elements.lastIndex { $0.kind == .image && $0.frame.contains(p) }
+        let above = cover.map { elements[$0...] } ?? elements[...]
+        if let e = above.last(where: { $0.kind != .image && Self.touches($0, p, tolerance: tolerance, map) }) { return e.id }
+        return above.filter { $0.kind == .image && $0.frame.contains(p) || $0.kind.isShape && Self.contains($0, p) }
             .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }?.id
+    }
+
+    /// 画在截图上的标注：层级在截图之上且中心落在截图内；连线任一端在截图内即算，连着截图外图形的除外。
+    func annotations(on imageID: UUID) -> Set<UUID> {
+        guard let i = elements.firstIndex(where: { $0.id == imageID && $0.kind == .image }) else { return [] }
+        let map = lookup(), area = elements[i].frame
+        let above = elements[(i + 1)...]
+        var ids = Set(above.filter { !$0.kind.isLine && area.contains($0.frame.center) }.map(\.id))
+        for e in above where e.kind.isLine {
+            let (a, b) = Self.ends(e, map)
+            let linked = [e.from, e.to].compactMap { $0?.id }.filter { map[$0] != nil }
+            if area.contains(a) || area.contains(b), linked.allSatisfy(ids.contains) { ids.insert(e.id) }
+        }
+        return ids
     }
 
     // MARK: - 编辑

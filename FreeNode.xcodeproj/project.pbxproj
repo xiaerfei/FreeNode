@@ -7,8 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0CD1E9ED6C829D08A2BA5D81 /* ImageAsset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081250104D41D6B9E944CE9A /* ImageAsset.swift */; };
 		331ABBBB943381E04933B0E3 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A38D2EBD5C70706684A9FB2 /* Board.swift */; };
 		4FFFE2C16DE9E098C1EEF733 /* BoardScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45B261BBD23236B1EEB12A60 /* BoardScene.swift */; };
+		5272739D5CC6C562B9451E92 /* ImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93AB7F42A27A55C74CA9FFE /* ImageTests.swift */; };
 		568DF56D0D5C6740DA9EBCD4 /* CanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09884130D0E53734B887F5EF /* CanvasView.swift */; };
 		5703FC5A8E0A3730CD652FC0 /* LabelEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F622642F1A846D77B98AC9 /* LabelEditor.swift */; };
 		71A517F91D43A366533D380B /* TextLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51E163836C5692D1B12849E /* TextLayout.swift */; };
@@ -40,6 +42,7 @@
 
 /* Begin PBXFileReference section */
 		01EC4B3421F4C7C40A7E5D28 /* ToolTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolTray.swift; sourceTree = "<group>"; };
+		081250104D41D6B9E944CE9A /* ImageAsset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageAsset.swift; sourceTree = "<group>"; };
 		09884130D0E53734B887F5EF /* CanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasView.swift; sourceTree = "<group>"; };
 		0F706ADAE37A9BE01F00A7D2 /* BoardWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardWindowController.swift; sourceTree = "<group>"; };
 		2EEB3C62C716749011D20C55 /* FreeNode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FreeNode.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -54,6 +57,7 @@
 		A62D3F8DF103438B1AD26E79 /* BoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardTests.swift; sourceTree = "<group>"; };
 		B51E163836C5692D1B12849E /* TextLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextLayout.swift; sourceTree = "<group>"; };
 		B9789AA6B01BD1EA079FB0DC /* Exporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exporter.swift; sourceTree = "<group>"; };
+		C93AB7F42A27A55C74CA9FFE /* ImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageTests.swift; sourceTree = "<group>"; };
 		D125E34C0CDFDC056F15AF98 /* ShapeRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapeRecognizer.swift; sourceTree = "<group>"; };
 		D646EFC9AD71161018FE12EF /* MainMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenu.swift; sourceTree = "<group>"; };
 		DC54A14C3A61D45FCBC5865C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -90,6 +94,7 @@
 				45B261BBD23236B1EEB12A60 /* BoardScene.swift */,
 				84B4823A501C7E7A9E04B4A0 /* Element.swift */,
 				8EA6580591A21912E134DFC5 /* Geometry.swift */,
+				081250104D41D6B9E944CE9A /* ImageAsset.swift */,
 				D125E34C0CDFDC056F15AF98 /* ShapeRecognizer.swift */,
 				B51E163836C5692D1B12849E /* TextLayout.swift */,
 			);
@@ -121,6 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				A62D3F8DF103438B1AD26E79 /* BoardTests.swift */,
+				C93AB7F42A27A55C74CA9FFE /* ImageTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -247,6 +253,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E3C32393083EFC77B50F6FCC /* BoardTests.swift in Sources */,
+				5272739D5CC6C562B9451E92 /* ImageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -263,6 +270,7 @@
 				B67E01516C179CB7D1E7513C /* Element.swift in Sources */,
 				C823B38E9667417117345205 /* Exporter.swift in Sources */,
 				BFCD009841FB8F363D043C01 /* Geometry.swift in Sources */,
+				0CD1E9ED6C829D08A2BA5D81 /* ImageAsset.swift in Sources */,
 				5703FC5A8E0A3730CD652FC0 /* LabelEditor.swift in Sources */,
 				CCF56D22587348C314DE7053 /* MainMenu.swift in Sources */,
 				A9124EE600ECB3436E811AEB /* Renderer.swift in Sources */,

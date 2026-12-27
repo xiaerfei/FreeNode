@@ -4,9 +4,15 @@ final class BoardDocument: NSDocument {
     static let typeName = "com.xiaerfei.freenode.board"
 
     private struct File: Codable {
-        static let currentVersion = 1
-        var version = File.currentVersion
+        static let currentVersion = 2
+        var version: Int
         var elements: [Element]
+
+        /// 版本 2 增加图片。没有图片的画板仍写成版本 1，旧版应用可以继续打开。
+        init(elements: [Element]) {
+            version = elements.contains { $0.kind == .image } ? 2 : 1
+            self.elements = elements
+        }
     }
 
     let board = Board()

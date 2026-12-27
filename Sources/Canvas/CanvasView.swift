@@ -21,7 +21,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case shape(from: CGPoint)
         case line(from: CGPoint)
         case endpoint(UUID, isStart: Bool)
-        case move(from: CGPoint, active: Bool)
+        case move(from: CGPoint, hit: UUID, active: Bool)
         case resize(anchor: CGPoint, corner: CGPoint, box: CGRect)
         case marquee(from: CGPoint, keep: Set<UUID>)
         case placeText(CGPoint)
@@ -55,6 +55,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
         board.endEditing = { [weak self] in self?.endEditing() }
         board.pendingScene = { [weak self] in self?.pendingScene() ?? board.scene }
+        registerForDraggedTypes(ImageImport.types)
         setAccessibilityRole(.layoutArea)
         setAccessibilityLabel("画布")
     }
@@ -173,9 +174,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let s = NSMutableAttributedString(string: "直接开始画\n", attributes: [
             .font: NSFont.systemFont(ofSize: 20, weight: .semibold),
             .foregroundColor: NSColor(white: 0.45, alpha: 1), .paragraphStyle: style])
-        s.append(NSAttributedString(string: "画完一笔先别松手，停顿一下，手绘的方框和箭头会变规整", attributes: [
+        s.append(NSAttributedString(string: "画完一笔先别松手，停顿一下，手绘的方框和箭头会变规整\n截图可以直接粘贴或拖进来标注", attributes: [
             .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 0.45, alpha: 1), .paragraphStyle: style]))
-        s.draw(with: CGRect(x: 20, y: bounds.midY - 70, width: bounds.width - 40, height: 80), options: .usesLineFragmentOrigin)
+        s.draw(with: CGRect(x: 20, y: bounds.midY - 70, width: bounds.width - 40, height: 110), options: .usesLineFragmentOrigin)
     }
 
     private var accent: CGColor { CGColor(srgbRed: 0.12, green: 0.42, blue: 0.90, alpha: 1) }
@@ -304,7 +305,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let hit = board.scene.hit(p, tolerance: 6 / zoom)
         if event.clickCount == 2 {
             if let hit, let e = board.scene.lookup()[hit] {
-                if !e.kind.isInk { beginEditing(e) }
+                if e.kind.holdsText { beginEditing(e) } else { board.selection = [hit] }
             } else {
                 beginNewText(at: p)
             }
@@ -313,12 +314,17 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let extend = event.modifierFlags.contains(.shift)
         if let hit {
             if extend { board.selection.formSymmetricDifference([hit]) }
-            else if !board.selection.contains(hit) { board.selection = [hit] }
-            drag = .move(from: p, active: false)
+            else if !board.selection.contains(hit) { selectOnly(hit) }
+            drag = .move(from: p, hit: hit, active: false)
         } else {
             if !extend { board.selection = [] }
             drag = .marquee(from: p, keep: board.selection)
         }
+    }
+
+    /// 选中截图时连同画在上面的标注，移动、复制、删除都一起处理；双击截图则只选截图本身。
+    private func selectOnly(_ id: UUID) {
+        board.selection = board.scene.annotations(on: id).union([id])
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -347,9 +353,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             needsDisplay = true
         case .endpoint(let id, let isStart):
             moveEndpoint(id, isStart, to: p)
-        case .move(let from, let active):
+        case .move(let from, let hit, let active):
             guard active || (p - from).length * zoom > 3 else { return }
-            drag = .move(from: from, active: true)
+            drag = .move(from: from, hit: hit, active: true)
             board.scene = base.translated(board.selection, by: p - from)
         case .resize(let anchor, let corner, let box):
             resize(anchor: anchor, corner: corner, box: box, to: p, uniform: shift)
@@ -391,7 +397,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             board.setTool(.select)
             board.selection = [e.id]
         case .endpoint: board.commit(from: base, "调整端点")
-        case .move: board.commit(from: base, "移动")
+        case .move(_, let hit, let active):
+            // 在多选中单击（没有拖动）时，收窄为只选被点的元素。
+            if active { board.commit(from: base, "移动") }
+            else if !event.modifierFlags.contains(.shift) { selectOnly(hit) }
         case .resize: board.commit(from: base, "调整大小")
         case .marquee: break
         case .placeText: beginNewText(at: p)
@@ -460,7 +469,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         var ids = Set<UUID>()
         for i in 0...steps {
             let p = a.lerp(b, CGFloat(i) / CGFloat(steps))
-            for e in board.scene.elements where BoardScene.touches(e, p, tolerance: 7 / zoom, map) { ids.insert(e.id) }
+            for e in board.scene.elements where e.kind != .image && BoardScene.touches(e, p, tolerance: 7 / zoom, map) { ids.insert(e.id) }
         }
         if !ids.isEmpty { board.scene = board.scene.removing(ids) }
     }
@@ -519,11 +528,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     private func resize(anchor: CGPoint, corner: CGPoint, box: CGRect, to p: CGPoint, uniform: Bool) {
-        let hasText = base.elements.contains { board.selection.contains($0.id) && $0.kind == .text }
+        let keepsRatio = base.elements.contains { board.selection.contains($0.id) && ($0.kind == .text || $0.kind == .image) }
         let d = corner - anchor, q = p - anchor
         var sx = d.x == 0 ? 1 : max(q.x / d.x, 8 / zoom / abs(d.x))
         var sy = d.y == 0 ? 1 : max(q.y / d.y, 8 / zoom / abs(d.y))
-        if uniform || hasText { sx = max(sx, sy); sy = sx }
+        if uniform || keepsRatio { sx = max(sx, sy); sy = sx }
         let to = CGRect(corner: anchor, CGPoint(x: anchor.x + d.x * sx, y: anchor.y + d.y * sy))
         var scene = base.scaled(board.selection, from: box, to: to)
         for i in scene.elements.indices where board.selection.contains(scene.elements[i].id) && scene.elements[i].kind.isShape {
@@ -633,7 +642,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case 51, 117: delete(nil)
         case 53: board.selection.isEmpty ? board.setTool(.select) : (board.selection = [])
         case 36, 76:
-            if board.selection.count == 1, let e = board.scene.lookup()[board.selection.first!], !e.kind.isInk {
+            if board.selection.count == 1, let e = board.scene.lookup()[board.selection.first!], e.kind.holdsText {
                 beginEditing(e)
             }
         case 123: nudge(-step, 0)
@@ -701,14 +710,49 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             guard let r = clip.contentBounds() else { return }
             let center = toWorld(CGPoint(x: bounds.midX, y: bounds.midY - 30))
             insert(clip.copies(Set(items.map(\.id)), offset: center - r.center), "粘贴")
-        } else if let s = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty {
+            return
+        }
+        switch ImageImport.read(pb) {
+        case .images(let images): return insertImages(images, at: CGPoint(x: bounds.midX, y: bounds.midY - 30))
+        case .unreadable: showToast?("无法读取这张图片"); return
+        case .none: break
+        }
+        if let s = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty {
             var e = Element(kind: .text, color: board.color, size: .small, text: s)
             e = TextLayout.fitted(e)
             e.frame.origin = toWorld(CGPoint(x: bounds.midX, y: bounds.midY - 30)) - CGPoint(x: e.frame.width / 2, y: e.frame.height / 2)
             insert([e], "粘贴")
         } else {
-            showToast?("暂不支持粘贴图片，只能粘贴文字或画板内容")
+            showToast?("剪贴板里没有可粘贴的内容")
         }
+    }
+
+    // MARK: - 图片
+
+    /// 按原始大小放在指定位置；超出可见区域时等比缩小，多张依次错开。
+    private func insertImages(_ images: [ImageAsset], at p: CGPoint) {
+        let room = CGSize(width: bounds.width * 0.8 / zoom, height: max(120, bounds.height - 180) / zoom)
+        let items = images.enumerated().map { i, image -> Element in
+            let s = image.pointSize
+            let k = min(1, room.width / s.width, room.height / s.height)
+            let size = CGSize(width: s.width * k, height: s.height * k)
+            let c = toWorld(p) + CGPoint(x: 24, y: 24) * CGFloat(i)
+            let frame = CGRect(x: c.x - size.width / 2, y: c.y - size.height / 2, width: size.width, height: size.height)
+            return Element(kind: .image, frame: frame, image: image)
+        }
+        insert(items, "插入图片")
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard case .images(let images) = ImageImport.read(sender.draggingPasteboard) else {
+            showToast?("只能拖入图片")
+            return false
+        }
+        window?.makeFirstResponder(self)
+        insertImages(images, at: convert(sender.draggingLocation, from: nil))
+        return true
     }
 
     @objc func duplicate(_ sender: Any?) {

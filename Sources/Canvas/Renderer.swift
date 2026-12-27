@@ -49,7 +49,25 @@ final class Renderer {
             drawLine(e, in: ctx, map, hideText: hideText)
         case .text:
             if !hideText { drawLabel(e, center: e.frame.center, in: ctx) }
+        case .image:
+            drawImage(e, in: ctx)
         }
+    }
+
+    private func drawImage(_ e: Element, in ctx: CGContext) {
+        let f = e.frame
+        if let image = e.image?.cgImage {
+            ctx.saveGState()
+            ctx.translateBy(x: f.minX, y: f.maxY)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(origin: .zero, size: f.size))
+            ctx.restoreGState()
+        }
+        // 白底截图放在白画布上看不出边界，描一圈浅灰细线。
+        ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.18))
+        ctx.setLineWidth(1)
+        ctx.stroke(f)
     }
 
     static func outline(_ e: Element, inset: CGFloat = 0) -> CGPath {
