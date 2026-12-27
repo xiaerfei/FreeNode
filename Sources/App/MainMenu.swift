@@ -45,10 +45,16 @@ enum MainMenu {
             item("全选", #selector(NSText.selectAll(_:)), "a"),
         ])
 
+        // ⌘= 和 ⌘+（按住 ⇧ 或用小键盘）都能放大，菜单里只显示一项。
+        let zoomInAlias = item("放大", #selector(CanvasView.zoomIn(_:)), "=")
+        zoomInAlias.isHidden = true
+        zoomInAlias.allowsKeyEquivalentWhenHidden = true
         add(main, "显示", [
-            item("放大", #selector(CanvasView.zoomIn(_:)), "="),
+            item("放大", #selector(CanvasView.zoomIn(_:)), "+"),
+            zoomInAlias,
             item("缩小", #selector(CanvasView.zoomOut(_:)), "-"),
             item("实际大小", #selector(CanvasView.zoomActual(_:)), "0"),
+            item("放大到 200%", #selector(CanvasView.zoomDouble(_:)), "2"),
             item("显示全部内容", #selector(CanvasView.zoomToFit(_:)), "9"),
             .separator(),
             item("进入全屏幕", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
@@ -59,6 +65,7 @@ enum MainMenu {
             item("缩放", #selector(NSWindow.performZoom(_:))),
         ])
         NSApp.windowsMenu = window
+        add(main, "帮助", [item("快捷键一览", #selector(BoardWindowController.showShortcuts(_:)), "/")])
         return main
     }
 

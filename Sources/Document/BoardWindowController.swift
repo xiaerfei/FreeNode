@@ -7,7 +7,7 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
     private let board: Board
     private let canvas: CanvasView
     private let toast = ToastView()
-    private let zoomButton = NSButton(title: "100%", target: nil, action: #selector(CanvasView.zoomActual(_:)))
+    private let zoomButton = NSButton(title: "100%", target: nil, action: #selector(showZoomMenu(_:)))
 
     init(board: Board) {
         self.board = board
@@ -65,13 +65,17 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
 
     private static let undo = NSToolbarItem.Identifier("undo")
     private static let redo = NSToolbarItem.Identifier("redo")
+    private static let zoomOut = NSToolbarItem.Identifier("zoomOut")
     private static let zoom = NSToolbarItem.Identifier("zoom")
+    private static let zoomIn = NSToolbarItem.Identifier("zoomIn")
+    private static let shortcuts = NSToolbarItem.Identifier("shortcuts")
     private static let fit = NSToolbarItem.Identifier("fit")
     private static let copyImage = NSToolbarItem.Identifier("copyImage")
     private static let share = NSToolbarItem.Identifier("share")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.undo, Self.redo, .flexibleSpace, Self.zoom, Self.fit, .space, Self.copyImage, Self.share]
+        [Self.undo, Self.redo, .flexibleSpace, Self.zoomOut, Self.zoom, Self.zoomIn, Self.fit, .space,
+         Self.shortcuts, Self.copyImage, Self.share]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -84,12 +88,15 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
         case Self.undo: return item(id, "撤销", "arrow.uturn.backward", "撤销 ⌘Z", #selector(undoEdit(_:)))
         case Self.redo: return item(id, "重做", "arrow.uturn.forward", "重做 ⇧⌘Z", #selector(redoEdit(_:)))
         case Self.fit: return item(id, "显示全部", "arrow.up.left.and.down.right.magnifyingglass", "显示全部内容 ⌘9", #selector(showAll(_:)))
+        case Self.zoomOut: return item(id, "缩小", "minus", "缩小 ⌘−", #selector(zoomOutStep(_:)))
+        case Self.zoomIn: return item(id, "放大", "plus", "放大 ⌘+，最大 500%", #selector(zoomInStep(_:)))
+        case Self.shortcuts: return item(id, "快捷键", "keyboard", "快捷键一览 ⌘/", #selector(showShortcuts(_:)))
         case Self.copyImage: return item(id, "复制图片", "doc.on.doc", "复制图片 ⌘C：有选中则只复制选中部分", #selector(copyImage(_:)))
         case Self.zoom:
             let i = NSToolbarItem(itemIdentifier: id)
-            zoomButton.target = canvas
+            zoomButton.target = self
             zoomButton.bezelStyle = .toolbar
-            zoomButton.toolTip = "恢复到 100% ⌘0"
+            zoomButton.toolTip = "选择缩放比例"
             zoomButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
             i.label = "缩放"
             i.view = zoomButton
@@ -122,16 +129,62 @@ final class BoardWindowController: NSWindowController, NSWindowDelegate, NSToolb
         switch item.itemIdentifier {
         case Self.undo: return board.undoManager?.canUndo ?? false
         case Self.redo: return board.undoManager?.canRedo ?? false
+        case Self.zoomIn: return canvas.canZoomIn
+        case Self.zoomOut: return canvas.canZoomOut
         case Self.copyImage, Self.fit: return !board.scene.elements.isEmpty
         default: return true
         }
     }
 
-    func validateMenuItem(_ item: NSMenuItem) -> Bool { !board.scene.elements.isEmpty }
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(exportPNG(_:)), #selector(exportPDF(_:)), #selector(showAll(_:)): return !board.scene.elements.isEmpty
+        default: return true
+        }
+    }
 
     @objc private func undoEdit(_ sender: Any?) { canvas.endEditing(); board.undoManager?.undo() }
     @objc private func redoEdit(_ sender: Any?) { canvas.endEditing(); board.undoManager?.redo() }
     @objc private func showAll(_ sender: Any?) { canvas.zoomToFit(sender) }
+    @objc private func zoomInStep(_ sender: Any?) { canvas.zoomIn(sender) }
+    @objc private func zoomOutStep(_ sender: Any?) { canvas.zoomOut(sender) }
+
+    @objc private func showZoomMenu(_ sender: NSButton) {
+        let menu = NSMenu()
+        for level in CanvasView.zoomLevels.reversed() {
+            let i = NSMenuItem(title: "\(Int((level * 100).rounded()))%", action: #selector(pickZoom(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = level
+            i.state = abs(level - canvas.zoom) < 0.005 ? .on : .off
+            menu.addItem(i)
+        }
+        menu.addItem(.separator())
+        let fit = NSMenuItem(title: "显示全部内容", action: #selector(showAll(_:)), keyEquivalent: "")
+        fit.target = self
+        menu.addItem(fit)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY + 6 : -6), in: sender)
+    }
+
+    @objc private func pickZoom(_ sender: NSMenuItem) {
+        if let level = sender.representedObject as? CGFloat { canvas.setZoom(level) }
+    }
+
+    private lazy var shortcutsPopover: NSPopover = {
+        let p = NSPopover()
+        p.behavior = .transient
+        p.contentViewController = NSHostingController(rootView: ShortcutsView())
+        return p
+    }()
+
+    @objc func showShortcuts(_ sender: Any?) {
+        if shortcutsPopover.isShown { return shortcutsPopover.close() }
+        guard let item = window?.toolbar?.visibleItems?.first(where: { $0.itemIdentifier == Self.shortcuts }) else {
+            guard let view = window?.contentView else { return }
+            return shortcutsPopover.show(relativeTo: NSRect(x: view.bounds.midX, y: view.bounds.maxY - 1, width: 1, height: 1), of: view, preferredEdge: .minY)
+        }
+        shortcutsPopover.show(relativeTo: item)
+    }
+
     @objc private func copyImage(_ sender: Any?) { canvas.copy(sender) }
 
     // MARK: - 共享与导出

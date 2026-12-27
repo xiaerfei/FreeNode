@@ -12,17 +12,12 @@ struct ToolTray: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Tool.allCases) { tool in
-                TrayButton(label: tool.info.name, tip: "\(tool.info.name) \(tool.info.key)", isOn: board.tool == tool) {
+                TrayButton(label: tool.info.name, tip: "\(tool.info.name) \(tool.info.key)", width: 38, isOn: board.tool == tool) {
                     board.setTool(tool)
                 } content: {
-                    // textformat 符号在中文系统下会变成「格式」二字，文字工具直接画字母。
-                    if tool == .text {
-                        Text(verbatim: "T").font(.system(size: 17, weight: .medium, design: .serif))
-                    } else {
-                        Image(systemName: tool.info.symbol).font(.system(size: 15, weight: .medium))
-                    }
+                    toolIcon(tool)
                 }
-                if tool == .select || tool == .eraser { divider }
+                if tool == .hand || tool == .eraser { divider }
             }
             divider
             ForEach(Array(Ink.allCases.enumerated()), id: \.element) { i, ink in
@@ -37,7 +32,7 @@ struct ToolTray: View {
             }
             divider
             ForEach(SizeStep.allCases, id: \.self) { step in
-                TrayButton(label: step.name, tip: "粗细：\(step.name)", width: 28, isOn: board.size == step) {
+                TrayButton(label: step.name, tip: "粗细：\(step.name)，按 [ 或 ] 调整", width: 28, isOn: board.size == step) {
                     board.setSize(step)
                 } content: {
                     Capsule().frame(width: 15, height: [2, 4, 7][step.rawValue])
@@ -45,7 +40,7 @@ struct ToolTray: View {
             }
             if board.showsFill {
                 divider
-                TrayButton(label: "填充底色", tip: "填充底色", isOn: board.filled) {
+                TrayButton(label: "填充底色", tip: "填充底色 F", isOn: board.filled) {
                     board.toggleFill()
                 } content: {
                     Image(systemName: "drop.halffull").font(.system(size: 14, weight: .medium))
@@ -58,6 +53,28 @@ struct ToolTray: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.black.opacity(0.1)))
         .padding(12)
         .fixedSize()
+    }
+
+    /// 图标右下角标出快捷键字母。
+    private func toolIcon(_ tool: Tool) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                // textformat 符号在中文系统下会变成「格式」二字，文字工具直接画字母。
+                if tool == .text {
+                    Text(verbatim: "T").font(.system(size: 17, weight: .medium, design: .serif))
+                } else {
+                    Image(systemName: tool.info.symbol).font(.system(size: 15, weight: .medium))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.trailing, 8)
+            .padding(.bottom, 4)
+            Text(verbatim: tool.info.key)
+                .font(.system(size: 9, weight: .semibold))
+                .opacity(0.65)
+                .padding(.trailing, 3)
+                .padding(.bottom, 2)
+        }
     }
 
     private var divider: some View {

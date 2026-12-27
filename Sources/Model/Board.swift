@@ -1,13 +1,14 @@
 import AppKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case select, pen, marker, eraser, rectangle, ellipse, diamond, arrow, line, text
+    case select, hand, pen, marker, eraser, rectangle, ellipse, diamond, arrow, line, text
 
     var id: String { rawValue }
 
     var info: (name: String, symbol: String, key: String) {
         switch self {
         case .select: return ("选择", "cursorarrow", "V")
+        case .hand: return ("拖动画布", "hand.raised", "G")
         case .pen: return ("画笔", "scribble.variable", "P")
         case .marker: return ("荧光笔", "highlighter", "H")
         case .eraser: return ("橡皮", "eraser", "E")
@@ -52,7 +53,7 @@ final class Board: ObservableObject {
     func setTool(_ t: Tool) {
         endEditing?()
         tool = t
-        if t != .select { selection = [] }
+        if t != .select, t != .hand { selection = [] }
         onChange?()
     }
 
@@ -66,6 +67,11 @@ final class Board: ObservableObject {
         endEditing?()
         size = s
         restyle("更改粗细") { $0.size = s; $0 = TextLayout.fitted($0) }
+    }
+
+    /// 粗细加一档或减一档，已到头时不变。
+    func stepSize(_ delta: Int) {
+        if let s = SizeStep(rawValue: size.rawValue + delta) { setSize(s) }
     }
 
     func toggleFill() {

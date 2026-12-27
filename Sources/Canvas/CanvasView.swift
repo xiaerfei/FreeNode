@@ -1,6 +1,8 @@
 import AppKit
 
 final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
+    static let zoomRange: ClosedRange<CGFloat> = 0.1...5
+    static let zoomLevels: [CGFloat] = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5]
     static let pasteType = NSPasteboard.PasteboardType("com.xiaerfei.freenode.elements")
 
     let board: Board
@@ -84,7 +86,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     func setZoom(_ z: CGFloat, at p: CGPoint? = nil) {
         let p = p ?? CGPoint(x: bounds.midX, y: bounds.midY)
         let world = toWorld(p)
-        zoom = max(0.1, min(8, z))
+        zoom = max(Self.zoomRange.lowerBound, min(Self.zoomRange.upperBound, z))
         origin = world - p * (1 / zoom)
         viewportChanged()
     }
@@ -97,14 +99,24 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             return viewportChanged()
         }
         let room = CGSize(width: bounds.width - 80, height: bounds.height - 180)
-        zoom = max(0.1, min(1, min(room.width / max(r.width, 1), room.height / max(r.height, 1))))
+        zoom = max(Self.zoomRange.lowerBound, min(1, min(room.width / max(r.width, 1), room.height / max(r.height, 1))))
         origin = r.center - CGPoint(x: bounds.midX, y: bounds.midY - 30) * (1 / zoom)
         viewportChanged()
     }
 
-    @objc func zoomIn(_ sender: Any?) { setZoom(zoom * 1.25) }
-    @objc func zoomOut(_ sender: Any?) { setZoom(zoom / 1.25) }
+    var canZoomIn: Bool { zoom < Self.zoomRange.upperBound - 0.001 }
+    var canZoomOut: Bool { zoom > Self.zoomRange.lowerBound + 0.001 }
+
+    @objc func zoomIn(_ sender: Any?) { setZoom(Self.zoomLevels.first { $0 > zoom + 0.001 } ?? zoom) }
+    @objc func zoomOut(_ sender: Any?) { setZoom(Self.zoomLevels.last { $0 < zoom - 0.001 } ?? zoom) }
     @objc func zoomActual(_ sender: Any?) { setZoom(1) }
+    @objc func zoomDouble(_ sender: Any?) { setZoom(2) }
+
+    /// 画面按屏幕点数移动，与缩放倍率无关。
+    private func pan(_ dx: CGFloat, _ dy: CGFloat) {
+        origin = origin + CGPoint(x: dx, y: dy) * (1 / zoom)
+        viewportChanged()
+    }
 
     override func layout() {
         super.layout()
@@ -244,6 +256,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         } else {
             switch board.tool {
             case .select: cursor = .arrow
+            case .hand: cursor = .openHand
             case .text: cursor = .iBeam
             case .eraser: cursor = Self.eraserCursor
             default: cursor = .crosshair
@@ -271,10 +284,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         window?.makeFirstResponder(self)
         let v = location(event), p = toWorld(v)
         base = board.scene
-        if spaceHeld { drag = .pan(last: v); NSCursor.closedHand.push(); return }
+        if spaceHeld || board.tool == .hand { drag = .pan(last: v); NSCursor.closedHand.push(); return }
 
         switch board.tool {
         case .select: beginSelect(event, v, p)
+        case .hand: break
         case .pen, .marker:
             drag = .ink
             snapped = false
@@ -645,10 +659,16 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if board.selection.count == 1, let e = board.scene.lookup()[board.selection.first!], e.kind.holdsText {
                 beginEditing(e)
             }
-        case 123: nudge(-step, 0)
-        case 124: nudge(step, 0)
-        case 125: nudge(0, step)
-        case 126: nudge(0, -step)
+        case 123: arrowKey(-1, 0, step)
+        case 124: arrowKey(1, 0, step)
+        case 125: arrowKey(0, 1, step)
+        case 126: arrowKey(0, -1, step)
+        case 33, 30:
+            board.stepSize(event.keyCode == 33 ? -1 : 1)
+            showToast?("粗细：\(board.size.name)")
+        case 3 where board.showsFill:
+            board.toggleFill()
+            showToast?(board.filled ? "填充底色：开" : "填充底色：关")
         default:
             let key = event.charactersIgnoringModifiers?.uppercased()
             if let tool = Tool.allCases.first(where: { $0.info.key == key }) { board.setTool(tool) }
@@ -667,8 +687,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         window?.invalidateCursorRects(for: self)
     }
 
-    private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
-        guard !board.selection.isEmpty else { return }
+    /// 有选中时微调位置，没有选中时平移画布。
+    private func arrowKey(_ x: CGFloat, _ y: CGFloat, _ step: CGFloat) {
+        guard !board.selection.isEmpty, board.tool == .select else { return pan(x * step * 40, y * step * 40) }
+        let dx = x * step, dy = y * step
         board.edit("移动") { $0 = $0.translated(board.selection, by: CGPoint(x: dx, y: dy)) }
     }
 
@@ -678,6 +700,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         switch item.action {
         case #selector(delete(_:)), #selector(cut(_:)), #selector(duplicate(_:)): return !board.selection.isEmpty
         case #selector(copy(_:)), #selector(selectAll(_:)): return !board.scene.elements.isEmpty
+        case #selector(zoomIn(_:)): return canZoomIn
+        case #selector(zoomOut(_:)): return canZoomOut
         default: return true
         }
     }
