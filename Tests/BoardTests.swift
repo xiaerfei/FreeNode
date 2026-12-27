@@ -265,7 +265,8 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertTrue(board.scene.elements.isEmpty)
     }
 
-    func testCopyThenPasteRoundTrip() {
+    /// 借用系统剪贴板跑一段测试，结束后恢复原内容。
+    private func withPasteboard(_ body: (NSPasteboard) throws -> Void) rethrows {
         let pb = NSPasteboard.general
         let saved = (pb.pasteboardItems ?? []).map { item -> NSPasteboardItem in
             let copy = NSPasteboardItem()
@@ -273,12 +274,39 @@ final class CanvasInteractionTests: XCTestCase {
             return copy
         }
         defer { pb.clearContents(); pb.writeObjects(saved) }
-        board.setTool(.pen)
-        drag(line(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 130)))
-        canvas.copy(nil)
-        XCTAssertNotNil(pb.data(forType: .png))
-        canvas.paste(nil)
-        XCTAssertEqual(board.scene.elements.count, 2)
+        try body(pb)
+    }
+
+    func testPasteLargeScreenshotFitsViewAndCopiesBack() throws {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1290, pixelsHigh: 2796, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        try withPasteboard { pb in
+            pb.clearContents()
+            pb.setData(png, forType: .png)
+            canvas.paste(nil)
+            let e = try XCTUnwrap(board.scene.elements.first)
+            XCTAssertEqual(e.kind, .image)
+            XCTAssertEqual(board.selection, [e.id])
+            XCTAssertLessThan(e.frame.height, canvas.bounds.height)
+            XCTAssertEqual(e.frame.width / e.frame.height, 1290 / 2796, accuracy: 0.001)
+            XCTAssertTrue(canvas.bounds.contains(canvas.toView(e.frame.origin)))
+            canvas.copy(nil)
+            canvas.paste(nil)
+            XCTAssertEqual(board.scene.elements.map(\.kind), [.image, .image])
+            XCTAssertEqual(board.scene.elements[1].image?.data, png)
+        }
+    }
+
+    func testCopyThenPasteRoundTrip() {
+        withPasteboard { pb in
+            board.setTool(.pen)
+            drag(line(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 130)))
+            canvas.copy(nil)
+            XCTAssertNotNil(pb.data(forType: .png))
+            canvas.paste(nil)
+            XCTAssertEqual(board.scene.elements.count, 2)
+        }
     }
 
     func testEmptyTextLeavesNothing() {
